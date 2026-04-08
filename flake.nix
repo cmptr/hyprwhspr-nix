@@ -127,6 +127,51 @@
               ];
             });
 
+            # ─── ctypes find_library workarounds ────────────────────────
+            # Several pure-Python libraries that load shared objects via
+            # ctypes use `ctypes.util.find_library`, which on Linux glibc
+            # subprocess-shells to `gcc` and `ldconfig` and does NOT honor
+            # LD_LIBRARY_PATH. Our NixOS module installs a user systemd
+            # unit whose PATH is the locked-down NixOS systemd default
+            # (coreutils + findutils + grep + sed + systemd) — no gcc, no
+            # populated ldconfig cache. So `find_library` returns None for
+            # every candidate and the libraries fail to load even though
+            # libportaudio / libudev are reachable via LD_LIBRARY_PATH.
+            #
+            # The fix is to patch each library's loader file to inject the
+            # absolute Nix store path of its target shared object,
+            # bypassing find_library entirely. The patch is applied at
+            # build time via substituteInPlace in postInstall, so the
+            # runtime never depends on what's on PATH.
+
+            sounddevice = prev.sounddevice.overrideAttrs (old: {
+              postInstall = (old.postInstall or "") + ''
+                site_packages_file=$(find $out -path '*/site-packages/sounddevice.py' | head -n1)
+                if [ -z "$site_packages_file" ]; then
+                  echo "sounddevice override: could not locate sounddevice.py" >&2
+                  exit 1
+                fi
+                substituteInPlace "$site_packages_file" \
+                  --replace-fail \
+                  "        _libname = _find_library(_libname)" \
+                  "        _libname = '${pkgs.portaudio}/lib/libportaudio.so.2' if _libname == 'portaudio' else _find_library(_libname)"
+              '';
+            });
+
+            pyudev = prev.pyudev.overrideAttrs (old: {
+              postInstall = (old.postInstall or "") + ''
+                utils_file=$(find $out -path '*/site-packages/pyudev/_ctypeslib/utils.py' | head -n1)
+                if [ -z "$utils_file" ]; then
+                  echo "pyudev override: could not locate _ctypeslib/utils.py" >&2
+                  exit 1
+                fi
+                substituteInPlace "$utils_file" \
+                  --replace-fail \
+                  "    library_name = find_library(name)" \
+                  "    library_name = '${pkgs.systemd}/lib/libudev.so.1' if name == 'udev' else find_library(name)"
+              '';
+            });
+
             # evdev's setup.py hardcodes /usr/include/linux when looking
             # for kernel headers and ignores CFLAGS. Patch the path to
             # point at the Nix-provided linuxHeaders.
