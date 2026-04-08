@@ -328,6 +328,12 @@
           venv = s.venv;
         });
 
+      # Declarative install paths for Nix users. The imperative
+      # `hyprwhspr systemd install` flow still works as a fallback, but
+      # these modules are the idiomatic way to ship the user unit.
+      nixosModules.default = import ./nix/nixos-module.nix { inherit self; };
+      homeManagerModules.default = import ./nix/home-manager-module.nix { inherit self; };
+
       devShells = forAllSystems (system:
         let s = mkForSystem system; in {
           default = s.pkgs.mkShell {
