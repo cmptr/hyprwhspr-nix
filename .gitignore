@@ -1,6 +1,10 @@
 # Local Claude Code harness state
 .claude/
 
+# Local working notes
+TODO.md
+plans/
+
 # Python
 __pycache__/
 *.py[cod]
