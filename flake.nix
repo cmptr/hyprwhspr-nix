@@ -212,12 +212,19 @@
             PKG_ROOT="$(dirname "$SCRIPT_DIR")"
             LIB_DIR="$PKG_ROOT/lib"
 
-            # Source tree is in /nix/store and read-only — prevent Python
-            # from trying to write __pycache__ next to it.
+            # Strict Python environment isolation. The promise of this
+            # package is "no system Python anywhere"; that includes not
+            # accidentally inheriting modules from the user's shell env.
+            #   - PYTHONPATH overwritten (not prepended) so user state can't shadow our deps
+            #   - PYTHONHOME / PYTHONSTARTUP unset so the interpreter ignores user overrides
+            #   - PYTHONNOUSERSITE=1 so ~/.local/lib/python*/site-packages is skipped
+            #   - PYTHONDONTWRITEBYTECODE=1 because the source tree is read-only
+            export PYTHONPATH="$LIB_DIR"
+            unset PYTHONHOME PYTHONSTARTUP
+            export PYTHONNOUSERSITE=1
             export PYTHONDONTWRITEBYTECODE=1
 
             export HYPRWHSPR_ROOT="$PKG_ROOT"
-            export PYTHONPATH="$LIB_DIR''${PYTHONPATH:+:$PYTHONPATH}"
             export GI_TYPELIB_PATH="${typelibPath}''${GI_TYPELIB_PATH:+:$GI_TYPELIB_PATH}"
             export LD_LIBRARY_PATH="${runtimeLibs}''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
             export PATH="${runtimePath}''${PATH:+:$PATH}"
