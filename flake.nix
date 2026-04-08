@@ -212,6 +212,17 @@
             PKG_ROOT="$(dirname "$SCRIPT_DIR")"
             LIB_DIR="$PKG_ROOT/lib"
 
+            # Development override: if HYPRWHSPR_DEV_ROOT points at a
+            # local upstream clone with a valid lib/cli.py, use that as
+            # the source tree instead of the read-only store copy. The
+            # nix-built venv is still used for dependencies, so this
+            # only swaps Python *source* files — perfect for iterating
+            # on upstream code without a flake rebuild.
+            if [[ -n "''${HYPRWHSPR_DEV_ROOT:-}" && -f "$HYPRWHSPR_DEV_ROOT/lib/cli.py" ]]; then
+              PKG_ROOT="$HYPRWHSPR_DEV_ROOT"
+              LIB_DIR="$PKG_ROOT/lib"
+            fi
+
             # Strict Python environment isolation. The promise of this
             # package is "no system Python anywhere"; that includes not
             # accidentally inheriting modules from the user's shell env.
