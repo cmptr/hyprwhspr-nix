@@ -171,10 +171,12 @@
           #   - libportaudio (sounddevice)
           #   - libpulse (pulsectl)
           #   - libasound (sounddevice fallback)
+          #   - libudev (pyudev — used by the device hotplug monitor)
           runtimeLibs = lib.makeLibraryPath [
             pkgs.portaudio
             pkgs.libpulseaudio
             pkgs.alsa-lib
+            pkgs.systemd
           ];
 
           # GI typelib search path for PyGObject (mic-osd uses GTK4 +
@@ -198,15 +200,16 @@
             pkgs.ydotool
           ];
 
-          # Self-locating launcher. Discovers its package root at runtime
-          # ($PKG_ROOT/share/hyprwhspr) so it doesn't need the install
-          # path interpolated at build time. All other env vars are
-          # build-time constants from the package set above.
+          # Self-locating launcher. The canonical install location is
+          # $out/share/hyprwhspr/bin/hyprwhspr; $out/bin/hyprwhspr is a
+          # symlink into that path. `readlink -f` resolves the symlink
+          # before we compute SCRIPT_DIR, so PKG_ROOT is always
+          # $out/share/hyprwhspr regardless of which path was invoked.
           launcher = pkgs.writeShellScript "hyprwhspr-launcher" ''
             set -euo pipefail
 
             SCRIPT_DIR="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
-            PKG_ROOT="$(dirname "$SCRIPT_DIR")/share/hyprwhspr"
+            PKG_ROOT="$(dirname "$SCRIPT_DIR")"
             LIB_DIR="$PKG_ROOT/lib"
 
             # Source tree is in /nix/store and read-only — prevent Python
@@ -264,7 +267,26 @@
               substituteInPlace $out/share/hyprwhspr/lib/mic_osd/runner.py \
                 --replace-fail "'/usr/bin/python3'" "'${venv}/bin/python'"
 
-              install -Dm755 ${launcher} $out/bin/hyprwhspr
+              # Upstream's systemd unit template references /bin/bash
+              # for ExecStartPre / ExecStopPost. /bin/bash doesn't exist
+              # on NixOS. Patch the template so `hyprwhspr systemd
+              # install` produces a unit that actually starts.
+              substituteInPlace $out/share/hyprwhspr/config/systemd/hyprwhspr.service \
+                --replace-fail "/bin/bash" "${pkgs.bash}/bin/bash"
+
+              # Replace upstream's bash launcher with ours. Upstream's
+              # script searches for a system Python and a venv at
+              # ~/.local/share/hyprwhspr/venv — neither is correct on
+              # Nix. Putting our launcher at the canonical location
+              # also makes `hyprwhspr systemd install` (which writes a
+              # unit with ExecStart=$HYPRWHSPR_ROOT/bin/hyprwhspr) work
+              # without further patching.
+              install -Dm755 ${launcher} $out/share/hyprwhspr/bin/hyprwhspr
+
+              # Expose the same launcher on the package's PATH via a
+              # relative symlink. `readlink -f` in the launcher resolves
+              # this back to the canonical path so SCRIPT_DIR is stable.
+              ln -s ../share/hyprwhspr/bin/hyprwhspr $out/bin/hyprwhspr
 
               runHook postInstall
             '';
