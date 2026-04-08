@@ -67,3 +67,20 @@ package = false
 # On Nix, the flake supplies Python via uv2nix instead.
 python-preference = "only-managed"
 python-downloads = "automatic"
+
+# Inject build-time dependencies that some sdists fail to declare in
+# their own pyproject.toml `build-system.requires`. Without this, uv (and
+# uv2nix downstream) tries to build them without isolation and crashes
+# because the build backend module isn't importable.
+[tool.uv.extra-build-dependencies]
+"dbus-python" = ["meson-python"]
+"pycairo" = ["meson-python"]
+"pygobject" = ["meson-python", "pycairo"]
+"pywhispercpp" = ["scikit-build-core", "pybind11"]
+# These ship sdist-only on PyPI and use setuptools as their build backend
+# without declaring it. Without this, uv2nix's no-isolation builds fail.
+"evdev" = ["setuptools"]
+"pulsectl" = ["setuptools"]
+"pyudev" = ["setuptools"]
+"pyperclip" = ["setuptools"]
+"sounddevice" = ["setuptools"]
