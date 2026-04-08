@@ -1,0 +1,69 @@
+[project]
+name = "hyprwhspr-nix"
+version = "0.0.0"
+description = "Thin Nix-focused overlay on goodroot/hyprwhspr providing uv + uv2nix packaging"
+readme = "README.md"
+requires-python = ">=3.13,<3.14"
+license = { text = "MIT" }
+
+# Mirrors goodroot/hyprwhspr's requirements.txt. Kept in lockstep manually
+# during upstream syncs (regenerate uv.lock with `uv lock` afterwards).
+dependencies = [
+    # Audio capture & DSP
+    "sounddevice>=0.5.0",
+    "numpy>=1.26.0",
+    "scipy>=1.10.0",
+
+    # Input devices & clipboard
+    "evdev>=1.9.0",
+    "pyperclip>=1.11.0",
+
+    # Whisper transcription
+    "pywhispercpp==1.4.1",
+    "requests>=2.32.0",
+    "websocket-client>=1.9.0",
+
+    # System integration
+    "psutil>=7.0.0",
+    "pyudev>=0.24.4",
+    "pulsectl>=24.12.0",
+    "dbus-python>=1.3.0",
+
+    # CLI / logging
+    "rich>=14.0.0",
+]
+
+[project.optional-dependencies]
+# Microphone OSD overlay (requires GTK4 + gtk4-layer-shell at runtime).
+mic-osd = [
+    "PyGObject>=3.50.0",
+]
+
+# ElevenLabs cloud transcription provider.
+elevenlabs = [
+    "elevenlabs>=2.40.0",
+]
+
+# Local Parakeet ASR backend. Heavy ML stack — opt-in only.
+parakeet = [
+    "ml_dtypes>=0.5.4",
+    "nemo_toolkit[asr]",
+    "fastapi",
+    "uvicorn[standard]",
+    "soundfile",
+    "python-multipart",
+    "cuda-python>=12.3",
+    "torch",
+]
+
+# uv treats this project as a dependency-management workspace, not a package
+# to build. There is no source tree to install — upstream's `lib/` layout is
+# consumed via the launcher's PYTHONPATH, not via wheel install.
+[tool.uv]
+package = false
+
+# Hard requirement: never fall back to a system / distro Python interpreter.
+# uv must download and manage its own CPython matching .python-version.
+# On Nix, the flake supplies Python via uv2nix instead.
+python-preference = "only-managed"
+python-downloads = "automatic"
