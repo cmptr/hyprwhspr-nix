@@ -239,10 +239,20 @@
             pkgs.harfbuzz
           ];
 
-          # Runtime PATH additions: external CLI tools the app shells out to.
+          # Runtime PATH additions: external CLI tools the app shells out
+          # to. These have to be on $PATH inside the systemd unit, which
+          # otherwise gets only the locked-down NixOS systemd default
+          # (coreutils + findutils + grep + sed + systemd).
+          #
+          #   - wl-clipboard: wl-copy / wl-paste for clipboard injection
+          #   - ydotool:      synthetic keystrokes (paste fallback)
+          #   - pulseaudio:   provides `pactl`, used by upstream to query
+          #                   the default source. Works fine alongside
+          #                   PipeWire — we only need the client tool.
           runtimePath = lib.makeBinPath [
             pkgs.wl-clipboard
             pkgs.ydotool
+            pkgs.pulseaudio
           ];
 
           # Self-locating launcher. The canonical install location is
